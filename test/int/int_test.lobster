@@ -497,6 +497,35 @@ def int_round_trip64(min:int, max:int, value:int):
     int_check(rv == value, "int64 round trip at " + string(value))
     int_check(r.bits_processed() == w.bits_processed(), "int64 round trip bits")
 
+// Each bounded tier holds exactly a power of two values (format 2.1), so every
+// difference costs exactly its tier's width on write and on measure, and round
+// trips. A tier one value too long costs that tier a bit (format 2.0's were, all
+// five), and one too short moves its neighbour: either goes red here.
+def TestIntRelativeTiers():
+    let last = [1, 5, 21, 277, 4373, 69909, 69910]
+    let want = [1, 4, 7, 12, 17, 22, 38]
+    let previous = 1000
+    var tier = 0
+    var wrong = 0
+    for(69910) i:
+        let difference = i + 1
+        if difference > last[tier]:
+            tier += 1
+        let current = previous + difference
+        let w = int_write_stream()
+        let _wv, wok = w.serialize_int_relative(previous, current)
+        w.flush()
+        let m = serialize_measure_stream()
+        let _mv, mok = m.serialize_int_relative(previous, current)
+        let r = serialize_read_stream(w.buffer, w.bytes_processed())
+        let got, rok = r.serialize_int_relative(previous, 0)
+        if not wok or not mok or w.bits_processed() != want[tier] or m.bits_processed() != want[tier]:
+            wrong += 1
+        elif not rok or got != current or not r.serialize_end():
+            wrong += 1
+    int_check(wrong == 0, string(wrong) + " of the differences 1 to 69910 cost the wrong bits or did not round trip")
+    int_check(tier == 6, "every tier was reached")
+
 def TestSerializeInt():
     int_run_file("bits")
     int_run_file("bool")

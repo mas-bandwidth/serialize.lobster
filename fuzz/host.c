@@ -1,8 +1,8 @@
 /*
     fuzz/host.c -- TestDifferentialAgainstSerializeC.
 
-    A fixed-seed generator writes 2000 random programs.  serialize.c v2.1.2
-    (the oracle, compiled from .ref/serialize.c-v2.1.2) writes and reads each one, and
+    A fixed-seed generator writes 2000 random programs.  serialize.c v2.2.0
+    (the oracle, compiled from .ref/serialize.c-v2.2.0) writes and reads each one, and
     the Lobster port is driven as a child process over files in this test's own
     temporary directory, one process per batch of 100 programs.  Every
     program ends with an end (STANDARD.md, end), and every float and double it
@@ -326,6 +326,11 @@ static void gen_op(Op *o) {
     case OP_INT_REL: {
         int64_t prev = rnd(5) == 0 ? (int64_t)(INT32_MAX - 1 - rnd(1000)) : (int64_t)rnd(1000000);
         int64_t cur = prev + 1 + (int64_t)rnd(200000);
+        if (rnd(2) == 0) {
+            /* a tier's edge: the last difference of one tier or the first of the next */
+            static const int32_t last[6] = { 1, 5, 21, 277, 4373, 69909 };
+            cur = prev + last[rnd(6)] + (int64_t)rnd(2);
+        }
         if (cur > INT32_MAX) cur = INT32_MAX;
         o->i1 = (int32_t)prev;
         o->i2 = (int32_t)cur;

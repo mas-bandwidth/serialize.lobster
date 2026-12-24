@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.2.0
+
+The wire is format 2.1. `int_relative` changed and nothing else did: its five
+bounded tiers hold exactly 4, 16, 256, 4096 and 65536 values (2 to 5, 6 to 21,
+22 to 277, 278 to 4373, 4374 to 69909), so a difference in one costs one bit
+less. This release does not interoperate with format 2.0 (2.1.x and earlier)
+through `int_relative`: upgrade both ends together, and change your protocol id.
+A protocol that never calls it is unaffected. STANDARD.md, IMPLEMENTING.md and
+the conformance corpus are vendored from serialize v2.3.0.
+
+- `serialize_format_version` is `"2.1"`.
+- CI runs on GitHub-hosted runners.
+
 ## 2.1.3
 
 The wire is format 2.0, standard 2.1; no byte a writer emits changed. STANDARD.md,

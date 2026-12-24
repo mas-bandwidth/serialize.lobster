@@ -6,9 +6,8 @@ schema's Lobster leg. This page settles every decision, so each family card
 after it fills one set of files and decides nothing. Sections (a) to (g) are
 the contract.
 
-**The oracle.** serialize.c v2.1.2 (`db892f4ca576624817fc26bcbe2c7f2e66e367ac`),
-format 2.0, is the reference; before it, v2.0.0
-(`e11585b0dfbf214ed37c442d5f8b6133fd8b10df`). This port matches it byte for byte and refusal for refusal.
+**The oracle.** serialize.c v2.2.0 (`9fba24370a02a4857c951040f9ce478f14c0647c`),
+format 2.1, is the reference. This port matches it byte for byte and refusal for refusal.
 serialize.luau
 (`e9acef6fee5efbb1c7b33a25843dba9aa59f6b22`) is the closest worked port and
 shaped this page. Both are read and never imported. STANDARD.md's
@@ -17,12 +16,16 @@ and serialize.c disagree, serialize.c and STANDARD.md decide.
 
 **The vendored standard.** `STANDARD.md`, `IMPLEMENTING.md`, `conformance/`
 and `conformance-controls/` are copied
-VERBATIM from mas-bandwidth/serialize at tag v2.1.4. They carry the 2.1.1
+VERBATIM from mas-bandwidth/serialize at `0ecb1471b012cd55120243ea31bb47b68393d73c`:
+format 2.1, the wire of serialize v2.3.0. Format 2.1 changed one operation:
+`int_relative`'s five bounded tiers hold exactly 4, 16, 256, 4096 and 65536
+values (2 to 5, 6 to 21, 22 to 277, 278 to 4373, 4374 to 69909), one bit less
+each than format 2.0, and the two formats misread each other's `int_relative`
+fields. They carry the 2.1.1
 rulings: one
 write-misuse mechanism, the trap (U9); a measure checks what a write checks
 (U6); `serialize_copy_string` backs off to a whole character and the exports
-ruling (U15). The corpus and STANDARD.md are unchanged since v2.1.0, and only
-IMPLEMENTING.md's text moved. Before it the pins were tag v2.1.3, tag v2.1.1
+ruling (U15). Before it the pins were tag v2.1.4, tag v2.1.3, tag v2.1.1
 (`bd3d67e23c8acc2c45eff69633dbe16c029a2cba`), tag v2.1.0
 (`884bc3098c9619d67308d9c6b5cdf38593d98b69`: format 2.0, standard 2.1, the
 `rejected` reason and the uniform rules U1 to U16), tag v2.0.1 (`b812b75cc0a75dd925af74103ab1f155b9431ac1`),
@@ -187,7 +190,7 @@ same trap (IMPLEMENTING.md U6).
 
 | Lobster | serialize.c | family file |
 |---|---|---|
-| `serialize_format_version` (`"2.0"`) | STANDARD.md, Format version | stream |
+| `serialize_format_version` (`"2.1"`) | STANDARD.md, Format version | stream |
 | `serialize_refusal` (enum), `serialize_refusal_name(r)`, `serialize_refusal_names` | `serialize_refusal_t`, `serialize_refusal_name` | stream |
 | `serialize_float32_bits_are_finite(u)`, `serialize_float64_bits_are_finite(u)` | (C++ `float_bits_are_finite`, `double_bits_are_finite`) | float |
 | `serialize_bits_required(min, max)` | `serialize_bits_required` (the uint32 domain) | bitpacker |
@@ -396,7 +399,7 @@ Decided:
 ## (e) WRITER AND READER
 
 **The writer is STRICT.** For every value, it emits exactly the bytes
-serialize.c v2.1.2 emits. serialize.c's write path is trusted and asserts in
+serialize.c v2.2.0 emits. serialize.c's write path is trusted and asserts in
 debug builds only (its ERRORS block, STANDARD.md's writes-trusted doctrine).
 This port has no NDEBUG and no unchecked build: every Lobster build runs the
 same code, so it is a checked build, always, and traps in every run
@@ -490,7 +493,7 @@ by `serialize_end`, which a packet reader calls after the top-level object.
     BEFORE the UTF-8 check; malformed UTF-8: overlongs, surrogates D800-DFFF,
     anything above U+10FFFF, truncated sequences (`invalid_utf8`)
   - an int_relative absolute tier carrying a current in the domain, above
-    `previous` and no more than 69914 above it (`non_canonical`), after the
+    `previous` and no more than 69909 above it (`non_canonical`), after the
     domain and ordering rule
 - **A claimed length is checked before it is allocated.** A string read
   aligns, checks the padding, and holds the claimed length against the bytes
@@ -558,8 +561,8 @@ port promises their behaviour:
   `serialize_compressed_float_params`, `string_utf8_valid` (the reference's
   `string_is_valid_utf8`), and `serialize_format_version` (STANDARD.md,
   Format version).
-- **`serialize_version`**: this port's release, `"2.1.3"`; its tag is
-  `v2.1.3`, and `make check-ci` refuses a release tag that differs.
+- **`serialize_version`**: this port's release, `"2.2.0"`; its tag is
+  `v2.2.0`, and `make check-ci` refuses a release tag that differs.
 - **Language necessities**, each one because Lobster lacks what the
   reference's types give C++: the 128-bit carriers `serialize_uint128` and
   `serialize_int128` with `serialize_uint128_make`, `serialize_int128_make`,
@@ -670,7 +673,7 @@ message format.
   with `modules/` beside it). dist/ and build/ are gitignored. This is setup:
   run it once, never from a test.
 - **The pin.** `LOBSTER ?= dist/lobster-v2026.8/bin/lobster` can be overridden
-  (the fleet installs the same pin). `make toolchain-lobster` refuses by name a
+  (CI fetches the same pin). `make toolchain-lobster` refuses by name a
   `LOBSTER` that does not resolve.
 - **Running tests.** `make test` runs every `test/*/*_test.lobster`, and
   `make test T=<name>` runs only the files of `test/<name>/`, both through

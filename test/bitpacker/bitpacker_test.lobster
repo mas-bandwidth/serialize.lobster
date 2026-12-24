@@ -628,7 +628,7 @@ def TestBitpacker():
 
 // The entry exports this port's release version.
 def TestSerializeVersion():
-    assert serialize_version == "2.1.3"
+    assert serialize_version == "2.2.0"
 
 // expect-abort: serialize: bits must be in [1,32]
 def TestBitpackerBitsZeroAborts():

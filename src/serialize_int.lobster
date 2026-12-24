@@ -116,23 +116,23 @@ def serialize_check_int_relative_current(current:int):
 
 // The largest difference a bounded tier carries (STANDARD.md, int_relative):
 // the absolute tier carrying one is a second encoding of that value.
-let serialize_int_relative_bounded_max = 69914
+let serialize_int_relative_bounded_max = 69909
 
 // The ladder's total width for a difference, including its flags
 // (STANDARD.md, int_relative; DESIGN.md (e)).
 def serialize_int_relative_bits(difference:int) -> int:
     if difference == 1:
         return 1
-    if difference <= 6:
-        return 2 + 3
-    if difference <= 23:
-        return 3 + 5
-    if difference <= 280:
-        return 4 + 9
-    if difference <= 4377:
-        return 5 + 13
-    if difference <= 69914:
-        return 6 + 17
+    if difference <= 5:
+        return 2 + 2
+    if difference <= 21:
+        return 3 + 4
+    if difference <= 277:
+        return 4 + 8
+    if difference <= 4373:
+        return 5 + 12
+    if difference <= 69909:
+        return 6 + 16
     return 6 + 32
 
 // serialize_int_relative: the ladder of one-bit tier flags and the first tier
@@ -156,34 +156,34 @@ def serialize_int_relative(s:serialize_write_stream, previous:int, current:int):
         flag, ok = s.serialize_bool(true)
         return current, ok
     flag, ok = s.serialize_bool(false)
-    if difference <= 6:
+    if difference <= 5:
         flag, ok = s.serialize_bool(true)
         var d = 0
-        d, ok = s.serialize_int(difference, 2, 6)
+        d, ok = s.serialize_int(difference, 2, 5)
         return current, ok
     flag, ok = s.serialize_bool(false)
-    if difference <= 23:
+    if difference <= 21:
         flag, ok = s.serialize_bool(true)
         var d = 0
-        d, ok = s.serialize_int(difference, 7, 23)
+        d, ok = s.serialize_int(difference, 6, 21)
         return current, ok
     flag, ok = s.serialize_bool(false)
-    if difference <= 280:
+    if difference <= 277:
         flag, ok = s.serialize_bool(true)
         var d = 0
-        d, ok = s.serialize_int(difference, 24, 280)
+        d, ok = s.serialize_int(difference, 22, 277)
         return current, ok
     flag, ok = s.serialize_bool(false)
-    if difference <= 4377:
+    if difference <= 4373:
         flag, ok = s.serialize_bool(true)
         var d = 0
-        d, ok = s.serialize_int(difference, 281, 4377)
+        d, ok = s.serialize_int(difference, 278, 4373)
         return current, ok
     flag, ok = s.serialize_bool(false)
-    if difference <= 69914:
+    if difference <= 69909:
         flag, ok = s.serialize_bool(true)
         var d = 0
-        d, ok = s.serialize_int(difference, 4378, 69914)
+        d, ok = s.serialize_int(difference, 4374, 69909)
         return current, ok
     flag, ok = s.serialize_bool(false)
     // The absolute tier transmits current, not the difference, over 32 raw
@@ -211,7 +211,7 @@ def serialize_int_relative(s:serialize_read_stream, previous:int, current:int):
         if not ok: return current, false
         if flag:
             var d = 0
-            d, ok = s.serialize_int(d, 2, 6)
+            d, ok = s.serialize_int(d, 2, 5)
             if not ok: return current, false
             reconstructed = previous + d
         else:
@@ -219,7 +219,7 @@ def serialize_int_relative(s:serialize_read_stream, previous:int, current:int):
             if not ok: return current, false
             if flag:
                 var d = 0
-                d, ok = s.serialize_int(d, 7, 23)
+                d, ok = s.serialize_int(d, 6, 21)
                 if not ok: return current, false
                 reconstructed = previous + d
             else:
@@ -227,7 +227,7 @@ def serialize_int_relative(s:serialize_read_stream, previous:int, current:int):
                 if not ok: return current, false
                 if flag:
                     var d = 0
-                    d, ok = s.serialize_int(d, 24, 280)
+                    d, ok = s.serialize_int(d, 22, 277)
                     if not ok: return current, false
                     reconstructed = previous + d
                 else:
@@ -235,7 +235,7 @@ def serialize_int_relative(s:serialize_read_stream, previous:int, current:int):
                     if not ok: return current, false
                     if flag:
                         var d = 0
-                        d, ok = s.serialize_int(d, 281, 4377)
+                        d, ok = s.serialize_int(d, 278, 4373)
                         if not ok: return current, false
                         reconstructed = previous + d
                     else:
@@ -243,7 +243,7 @@ def serialize_int_relative(s:serialize_read_stream, previous:int, current:int):
                         if not ok: return current, false
                         if flag:
                             var d = 0
-                            d, ok = s.serialize_int(d, 4378, 69914)
+                            d, ok = s.serialize_int(d, 4374, 69909)
                             if not ok: return current, false
                             reconstructed = previous + d
                         else:
@@ -254,7 +254,7 @@ def serialize_int_relative(s:serialize_read_stream, previous:int, current:int):
                             if not ok: return current, false
                             // The absolute tier is canonical too: a current
                             // in the domain, above previous and no more than
-                            // 69914 above it has a bounded encoding, so this
+                            // 69909 above it has a bounded encoding, so this
                             // one is refused as non_canonical. The domain and
                             // ordering rule comes first, so a raw value
                             // outside it falls through to the tail's

@@ -1,6 +1,6 @@
 name: nightly conformance
 
-# A functional test, nightly, on our own fleet: this port held to the CURRENT
+# A functional test, nightly: this port held to the CURRENT
 # C/C++ data in mas-bandwidth/serialize, not only to the copy vendored here.
 #
 # ci.yml proves the port against its vendored conformance/ and
@@ -41,11 +41,10 @@ concurrency:
 
 jobs:
   conformance:
-    name: the port against mas-bandwidth/serialize main, on the fleet
-    # The fleet's self-hosted runners serve this repository only: a fork's
-    # copy of this workflow never runs on them.
+    name: the port against mas-bandwidth/serialize main
+    # this repository only: a fork's copy does not spend its nights on it
     if: github.repository == 'mas-bandwidth/serialize.lobster'
-    runs-on: [self-hosted, Linux, X64, fleet, serialize]
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
       - name: Runner
@@ -59,18 +58,8 @@ jobs:
           git clone --quiet --depth 1 --branch main https://github.com/mas-bandwidth/serialize.git "$RUNNER_TEMP/serialize"
           echo "upstream: mas-bandwidth/serialize@$(git -C "$RUNNER_TEMP/serialize" rev-parse HEAD) (committed corpus, checked by the C++ reference; upstream has no generator)"
 
-      # cmake and a C++ compiler come from the runner. A runner without cmake
-      # gets a pinned one under RUNNER_TEMP for this job only (pip --target,
-      # never a machine-wide install); a runner without a C++ compiler fails
-      # here, by name.
       - name: C++ toolchain on this runner
         run: |
-          if ! command -v cmake >/dev/null 2>&1; then
-            python3 -m pip install --quiet --target "$RUNNER_TEMP/cmake" cmake==3.31.6
-            echo "$RUNNER_TEMP/cmake/bin" >> "$GITHUB_PATH"
-            PATH="$RUNNER_TEMP/cmake/bin:$PATH"
-          fi
-          command -v c++ >/dev/null 2>&1 || { echo "this runner has no C++ compiler (c++); the C++ reference cannot be built"; exit 1; }
           cmake --version | head -n 1
           c++ --version | head -n 1
 
@@ -83,7 +72,19 @@ jobs:
           cmake --build build --parallel
           ctest --test-dir build --output-on-failure -R conformance
 
+      # the pinned Lobster release links libOpenGL and libGLX, which the image lacks
+      - name: Install the libraries the pinned Lobster links
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libopengl0 libglx0
+
+      - name: Cache the pinned Lobster toolchain
+        id: toolchain
+        uses: actions/cache@v4
+        with:
+          path: dist
+          key: dist-lobster-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile') }}
+
       - name: Fetch the pinned Lobster toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
         run: make dist-lobster
 
       # The negative control for this job: a dispatch with flip_byte set turns
