@@ -90,7 +90,7 @@ def smoke_names():
 def TestSmoke():
     // The entry: the format version this port implements (STANDARD.md,
     // Format version).
-    assert serialize_format_version == "2.0"
+    assert serialize_format_version == "2.1"
 
     // Every name resolves (compiled and type checked, never run).
     if length(command_line_arguments()) > 1000000:

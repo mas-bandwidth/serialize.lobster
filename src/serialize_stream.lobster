@@ -57,7 +57,7 @@ def serialize_shl(v:int, n:int) -> int:
 // ---------------------------------------------------------------------------
 
 // The format version this port implements (STANDARD.md, Format version).
-let serialize_format_version = "2.0"
+let serialize_format_version = "2.1"
 
 // ---------------------------------------------------------------------------
 // refusal reasons (STANDARD.md, Refusal reasons): the closed list, spelled by

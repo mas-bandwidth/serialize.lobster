@@ -1,7 +1,7 @@
 name: nightly fuzz
 
-# A functional test, nightly, on our own fleet: the differential fuzz against
-# serialize.c v2.1.2 (make/fuzz.mk, fuzz/host.c), run for an hour instead of
+# A functional test, nightly: the differential fuzz against
+# serialize.c v2.2.0 (make/fuzz.mk, fuzz/host.c), run for an hour instead of
 # the per-push gate's 2000 fixed-seed programs, from a fresh seed every run.
 #
 # ci.yml runs `make fuzz` at its defaults on every push: the same 2000
@@ -50,11 +50,10 @@ concurrency:
 
 jobs:
   fuzz:
-    name: differential fuzz against serialize.c, extended, on the fleet
-    # The fleet's self-hosted runners serve this repository only: a fork's
-    # copy of this workflow never runs on them.
+    name: differential fuzz against serialize.c, extended
+    # this repository only: a fork's copy does not spend its nights on it
     if: github.repository == 'mas-bandwidth/serialize.lobster'
-    runs-on: [self-hosted, Linux, X64, fleet, serialize]
+    runs-on: ubuntu-24.04
     timeout-minutes: 120
     env:
       DURATION: ${{ github.event.inputs.duration || '3600' }}
@@ -65,7 +64,19 @@ jobs:
 
       - uses: actions/checkout@v4
 
+      # the pinned Lobster release links libOpenGL and libGLX, which the image lacks
+      - name: Install the libraries the pinned Lobster links
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libopengl0 libglx0
+
+      - name: Cache the pinned Lobster toolchain
+        id: toolchain
+        uses: actions/cache@v4
+        with:
+          path: dist
+          key: dist-lobster-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile') }}
+
       - name: Fetch the pinned Lobster toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
         run: make dist-lobster
 
       - name: Seed

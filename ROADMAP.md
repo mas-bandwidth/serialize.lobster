@@ -11,8 +11,8 @@ The Lobster port of serialize, the open-source bitpacking serializer: the same w
 | feature | lobster |
 |---|:---:|
 | Design, family stubs and test runner | ✅ |
-| STANDARD.md matches serialize v2.1.4 | ✅ |
-| Fleet CI workflow and its invariant test | ✅ |
+| STANDARD.md matches serialize v2.3.0, format 2.1 | ✅ |
+| CI workflow and its invariant test | ✅ |
 | 64-bit bitpacker and window reader | ✅ |
 | Ranged integers, int64, int128, uint128 and relative ints | ✅ |
 | float, double, fixed and compressed floats | ✅ |

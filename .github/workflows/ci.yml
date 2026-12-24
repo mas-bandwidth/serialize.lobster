@@ -7,13 +7,17 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# The repository is public, so every job runs on a pinned GitHub-hosted image
+# (tools/checkci/check-ci.sh holds every workflow to it), and a pull request from
+# a fork runs like any other.
 jobs:
   test:
     name: test on the pinned Lobster
-    # THE FORK GUARD: this repository is PUBLIC and these are its own fleet runners, so a
-    # pull request from a fork never reaches them (tools/checkci/check-ci.sh holds every job to it).
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, fleet, serialize]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
 
@@ -23,29 +27,94 @@ jobs:
       - name: Corpus directory override (SERIALIZE_CONFORMANCE_DIR) unit test
         run: make check-corpus-dir
 
+      # the pinned Lobster release links libOpenGL and libGLX, which the image lacks
+      - name: Install the libraries the pinned Lobster links
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libopengl0 libglx0
+
+      - name: Cache the pinned Lobster toolchain
+        id: toolchain
+        uses: actions/cache@v4
+        with:
+          path: dist
+          key: dist-lobster-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile') }}
+
       - name: Fetch the pinned Lobster toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
         run: make dist-lobster
 
       - name: Test
         run: make test
 
+  controls:
+    name: controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # the pinned Lobster release links libOpenGL and libGLX, which the image lacks
+      - name: Install the libraries the pinned Lobster links
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libopengl0 libglx0
+
+      - name: Cache the pinned Lobster toolchain
+        id: toolchain
+        uses: actions/cache@v4
+        with:
+          path: dist
+          key: dist-lobster-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile') }}
+
+      - name: Fetch the pinned Lobster toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: make dist-lobster
+
       - name: Controls (one refusal rule deleted per control; reversed witnesses)
         run: make controls
 
-      - name: ROADMAP.md is what docs/roadmap.sexp renders
-        run: PATH="$HOME/.local/bin:$PATH" make roadmap-check
+  fuzz:
+    name: fuzz
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      # the pinned Lobster release links libOpenGL and libGLX, which the image lacks
+      - name: Install the libraries the pinned Lobster links
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libopengl0 libglx0
+
+      - name: Cache the pinned Lobster toolchain
+        id: toolchain
+        uses: actions/cache@v4
+        with:
+          path: dist
+          key: dist-lobster-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('Makefile') }}
+
+      - name: Fetch the pinned Lobster toolchain
+        if: steps.toolchain.outputs.cache-hit != 'true'
+        run: make dist-lobster
 
       - name: Fuzz
         run: make fuzz
 
+  roadmap:
+    name: ROADMAP.md is what docs/roadmap.sexp renders
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install SBCL
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends sbcl
+
+      - name: roadmap-check
+        run: make roadmap-check
+
   corpus:
-    name: STANDARD.md and conformance/ match the corpus pin
-    # THE FORK GUARD: this repository is PUBLIC and these are its own fleet runners, so a
-    # pull request from a fork never reaches them (tools/checkci/check-ci.sh holds every job to it).
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: [self-hosted, Linux, X64, fleet, serialize]
+    name: STANDARD.md, IMPLEMENTING.md, conformance/ and conformance-controls/ match the corpus pin
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
     env:
-      SERIALIZE_REF: v2.1.4
+      # format 2.1, serialize v2.3.0; DESIGN.md names the same commit
+      SERIALIZE_REF: 0ecb1471b012cd55120243ea31bb47b68393d73c
     steps:
       - uses: actions/checkout@v4
 

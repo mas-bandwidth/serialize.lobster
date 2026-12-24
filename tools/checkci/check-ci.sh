@@ -3,7 +3,7 @@
 # "The vendored standard").
 #
 # Reads .github/workflows/ci.yml and DESIGN.md only; no network. It fails,
-# naming the line, on any runs-on that is not [self-hosted, Linux, X64, fleet, serialize],
+# naming the line, on any runs-on that is not ubuntu-24.04,
 # when ci.yml spells a toolchain URL or sha256 (the pin lives once, in the
 # Makefile), when the workflow does not run `make dist-lobster` and `make test`,
 # when its corpus pin (SERIALIZE_REF) differs from DESIGN.md's pin, or when a release tag being
@@ -12,8 +12,8 @@
 # guarded by a file test (`if [ -f ... ]`), which skips green when the file is gone. Every other workflow in
 # .github/workflows/ (the nightly functional test) is held to the same runner
 # and the same one-place pin. Its own controls are
-# scratch copies of ci.yml with `runs-on: ubuntu-latest` and with a pasted
-# sha256, without the fork guard, and with the 2.0 bench step that could never fail, and a build
+# scratch copies of ci.yml with a self-hosted `runs-on` and with a pasted
+# sha256, and with the 2.0 bench step that could never fail, and a build
 # of the tag v0.0.0: every one must fail this check, or TestCheckCI fails.
 set -u
 
@@ -28,11 +28,11 @@ fail() {
 }
 
 # scan_runs_on FILE prints every non-comment runs-on line whose value is not
-# [self-hosted, Linux, X64, fleet, serialize], prefixed FILE:LINE.
+# ubuntu-24.04, prefixed FILE:LINE.
 scan_runs_on() {
 	f=$1
 	grep -nE '^[[:space:]]*runs-on:' "$f" |
-		grep -vE '^[0-9]+:[[:space:]]*runs-on:[[:space:]]*\[self-hosted,[[:space:]]*Linux,[[:space:]]*X64,[[:space:]]*fleet,[[:space:]]*serialize\][[:space:]]*$' |
+		grep -vE '^[0-9]+:[[:space:]]*runs-on:[[:space:]]*ubuntu-24\.04[[:space:]]*$' |
 		sed "s|^|$f:|"
 }
 
@@ -90,7 +90,7 @@ check_file() {
 	fi
 
 	while IFS= read -r bad_runner; do
-		[ -n "$bad_runner" ] && fail "$bad_runner: runs-on must be [self-hosted, Linux, X64, fleet, serialize]"
+		[ -n "$bad_runner" ] && fail "$bad_runner: runs-on must be ubuntu-24.04"
 	done <<EOF_RUNS_ON
 $(scan_runs_on "$target_ci")
 EOF_RUNS_ON
@@ -100,14 +100,6 @@ EOF_RUNS_ON
 	done <<EOF_PIN
 $(scan_pin "$target_ci")
 EOF_PIN
-
-	# THE FORK GUARD: every job carries the same-repository `if:` (the repository
-	# is public and its runners are the fleet's), so a fork's pull request never
-	# reaches them.
-	guard_count=$(grep -cE "^[[:space:]]*if:[[:space:]]*github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.head\.repo\.full_name == github\.repository[[:space:]]*$" "$target_ci" || true)
-	if [ "$guard_count" -ne "$runs_on_count" ]; then
-		fail "$target_ci:1: $runs_on_count job(s) but $guard_count fork guard(s); every job needs the same-repository if:"
-	fi
 
 	while IFS= read -r never; do
 		[ -n "$never" ] && fail "$never: a CI step that can never fail"
@@ -152,12 +144,12 @@ for tag in $tags; do
 	[ "$tag" = "v$version" ] || fail "tag $tag does not name serialize_version $version"
 done
 
-# Every other workflow: the fleet runner and the Makefile pin, as ci.yml.
+# Every other workflow: the hosted image and the Makefile pin, as ci.yml.
 if [ $# -eq 0 ]; then
 	for wf in "$root"/.github/workflows/*.yml; do
 		[ "$wf" = "$ci" ] && continue
 		while IFS= read -r bad_runner; do
-			[ -n "$bad_runner" ] && fail "$bad_runner: runs-on must be [self-hosted, Linux, X64, fleet, serialize]"
+			[ -n "$bad_runner" ] && fail "$bad_runner: runs-on must be ubuntu-24.04"
 		done <<EOF_WF_RUNS_ON
 $(scan_runs_on "$wf")
 EOF_WF_RUNS_ON
@@ -179,11 +171,11 @@ if [ $# -eq 0 ] && [ "$bad" -eq 0 ]; then
 	mkdir -p "$root/build"
 	ctl=$(mktemp -d "$root/build/checkci.XXXXXX") || fail "control: cannot make a scratch directory under $root/build"
 	if [ -n "${ctl:-}" ] && [ -d "$ctl" ]; then
-		sed 's/runs-on: \[self-hosted, Linux, X64, fleet, serialize\]/runs-on: ubuntu-latest/' "$ci" >"$ctl/ci-runner.yml"
+		sed 's/runs-on: ubuntu-24\.04/runs-on: [self-hosted, Linux, X64]/' "$ci" >"$ctl/ci-runner.yml"
 		if sh "$0" "$ctl/ci-runner.yml" >"$ctl/runner.out" 2>&1; then
-			fail "control: a scratch ci.yml with runs-on: ubuntu-latest passed; it must fail"
+			fail "control: a scratch ci.yml with a self-hosted runs-on passed; it must fail"
 		else
-			printf 'control: scratch ci.yml with runs-on: ubuntu-latest failed as required:\n'
+			printf 'control: scratch ci.yml with a self-hosted runs-on failed as required:\n'
 			sed 's/^/  /' "$ctl/runner.out"
 		fi
 
@@ -194,14 +186,6 @@ if [ $# -eq 0 ] && [ "$bad" -eq 0 ]; then
 		else
 			printf 'control: scratch ci.yml with a pasted sha256 failed as required:\n'
 			sed 's/^/  /' "$ctl/pin.out"
-		fi
-
-		grep -v "head.repo.full_name == github.repository" "$ci" >"$ctl/ci-fork.yml"
-		if sh "$0" "$ctl/ci-fork.yml" >"$ctl/fork.out" 2>&1; then
-			fail "control: a scratch ci.yml without the fork guard passed; it must fail"
-		else
-			printf 'control: scratch ci.yml without the fork guard failed as required:\n'
-			sed 's/^/  /' "$ctl/fork.out"
 		fi
 
 		cp "$ci" "$ctl/ci-bench.yml"
